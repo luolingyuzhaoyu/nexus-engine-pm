@@ -8,6 +8,16 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
+def estimate_tokens(text: str) -> int:
+    """
+    估算文本的token数量
+    简单估算：中文1字符≈1.5tokens，英文1字符≈0.25tokens
+    """
+    chinese_chars = sum(1 for c in text if '\u4e00' <= c <= '\u9fff')
+    other_chars = len(text) - chinese_chars
+    return int(chinese_chars * 1.5 + other_chars * 0.25)
+
+
 def search_market_landscape(query: str) -> str:
     """
     使用Firecrawl抓取市场竞品、融资数据和行业趋势

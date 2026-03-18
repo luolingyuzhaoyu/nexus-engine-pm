@@ -10,3 +10,5 @@ class AgentState(TypedDict):
     tech_data: dict
     feedback: str
     next_node: str
+    token_count: int  # 累积token计数
+    round_count: int  # 已执行的agent轮次

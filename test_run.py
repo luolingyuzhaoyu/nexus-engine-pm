@@ -30,7 +30,9 @@ def test_run():
         "market_data": {},
         "tech_data": {},
         "feedback": "",
-        "next_node": ""
+        "next_node": "",
+        "token_count": 0,
+        "round_count": 0
     }
 
     # 不需要配置（已禁用checkpointer）

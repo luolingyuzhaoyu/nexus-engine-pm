@@ -31,7 +31,9 @@ if st.button("🔍 开始验证", type="primary"):
                 "market_data": {},
                 "tech_data": {},
                 "feedback": "",
-                "next_node": ""
+                "next_node": "",
+                "token_count": 0,
+                "round_count": 0
             }
 
             # 流式执行
