@@ -8,30 +8,25 @@ from src.agents import market_researcher, tech_expert, strategy_supervisor, llm
 
 def report_generator(state: AgentState) -> AgentState:
     """生成最终PRD报告"""
+    from src.tools import estimate_tokens
+
     idea = state["startup_idea"]
-    market_analysis = state.get("market_data", {}).get("analysis", "暂无")
-    tech_analysis = state.get("tech_data", {}).get("analysis", "暂无")
-    feedback = state.get("feedback", "")
+    market = state.get("market_data", {}).get("analysis", "")[:800]
+    tech = state.get("tech_data", {}).get("analysis", "")[:800]
+    strategy = state.get("feedback", "")[:800]
 
-    prompt = f"""
-基于以下信息，生成结构化PRD：
+    prompt = f"""想法：{idea}
+市场：{market}
+技术：{tech}
+战略：{strategy}
 
-创业想法：{idea}
-市场分析：{market_analysis}
-技术分析：{tech_analysis}
-战略建议：{feedback}
+生成PRD：概述、市场、技术、功能、风险、路线图。限1000字。"""
 
-输出结构：
-# 产品需求文档
-## 1. 产品概述
-## 2. 市场分析
-## 3. 技术可行性
-## 4. 核心功能
-## 5. 风险评估
-## 6. 实施建议
-"""
-
+    input_tokens = estimate_tokens(prompt)
     response = llm.invoke([HumanMessage(content=prompt)])
+    output_tokens = estimate_tokens(response.content)
+
+    state["token_count"] = state.get("token_count", 0) + input_tokens + output_tokens
     state["feedback"] = response.content
     return state
 

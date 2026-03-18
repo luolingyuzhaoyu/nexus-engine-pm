@@ -30,24 +30,24 @@ def search_market_landscape(query: str) -> str:
     """
     api_key = os.getenv("FIRECRAWL_API_KEY")
     if not api_key:
-        return "错误：未配置FIRECRAWL_API_KEY"
-
-    app = FirecrawlApp(api_key=api_key)
-    search_url = f"https://www.google.com/search?q={query}+startup+funding+competitors"
+        return "⚠️ 未配置FIRECRAWL_API_KEY，使用降级模式（无真实市场数据）"
 
     try:
+        app = FirecrawlApp(api_key=api_key)
+        search_url = f"https://www.google.com/search?q={query}+startup+funding+competitors"
+
         result = app.scrape(
             search_url,
             formats=['markdown']
         )
         markdown_data = result.get('markdown', '未找到相关市场数据')
-        # 限制数据长度，避免超过token限制
-        return markdown_data[:5000] if len(markdown_data) > 5000 else markdown_data
+        # 增加到5000字符获取更多市场信息
+        return markdown_data[:5000]
     except Exception as e:
-        return f"市场数据抓取失败: {str(e)}"
+        return f"⚠️ 市场数据抓取失败 ({str(e)[:100]})，使用降级模式"
 
 
-def analyze_github_ecosystem(idea: str) -> Dict[str, List[Dict]]:
+def analyze_github_ecosystem(idea: str) -> str:
     """
     分析GitHub生态系统中的相关开源项目
 
@@ -55,7 +55,7 @@ def analyze_github_ecosystem(idea: str) -> Dict[str, List[Dict]]:
         idea: 创业想法或技术关键词
 
     Returns:
-        Dict: 包含项目列表的字典，每个项目含stars、活跃度、技术栈
+        str: 格式化的项目信息字符串
     """
     try:
         with httpx.Client() as client:
@@ -68,16 +68,20 @@ def analyze_github_ecosystem(idea: str) -> Dict[str, List[Dict]]:
             response.raise_for_status()
             data = response.json()
 
-            projects = []
-            for repo in data.get("items", []):
-                projects.append({
-                    "name": repo["full_name"],
-                    "stars": repo["stargazers_count"],
-                    "language": repo.get("language", "Unknown"),
-                    "updated_at": repo["updated_at"],
-                    "description": repo.get("description", "")
-                })
+            if not data.get("items"):
+                return "⚠️ 未找到相关GitHub项目"
 
-            return {"projects": projects}
+            result = []
+            for repo in data["items"]:
+                result.append(f"- **{repo['full_name']}** ({repo['stargazers_count']}⭐)\n"
+                            f"  语言: {repo.get('language', 'Unknown')} | "
+                            f"更新: {repo['updated_at'][:10]}\n"
+                            f"  {repo.get('description', '无描述')}")
+
+            return "\n\n".join(result)
+    except httpx.TimeoutException:
+        return "⚠️ GitHub API 请求超时"
+    except httpx.HTTPStatusError as e:
+        return f"⚠️ GitHub API 错误: {e.response.status_code}"
     except Exception as e:
-        return {"error": str(e), "projects": []}
+        return f"⚠️ GitHub分析失败: {str(e)[:100]}"

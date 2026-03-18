@@ -26,33 +26,55 @@ if st.button("🔍 开始验证", type="primary"):
 
             # 初始化状态
             initial_state: AgentState = {
-                "messages": [],
                 "startup_idea": idea,
                 "market_data": {},
                 "tech_data": {},
                 "feedback": "",
                 "next_node": "",
-                "token_count": 0,
-                "round_count": 0
+                "round_count": 0,
+                "token_count": 0
             }
 
             # 流式执行
             try:
-                status_container = st.container()
+                progress_bar = st.progress(0)
+                status_text = st.empty()
+                results_container = st.container()
 
-                with status_container:
-                    st.subheader("🤖 Agent 工作状态")
+                node_map = {
+                    "market_researcher": "🔍 市场研究员",
+                    "tech_expert": "💻 技术专家",
+                    "supervisor": "🎯 战略监督者",
+                    "report_generator": "📝 报告生成器"
+                }
 
+                step = 0
+                total_steps = 4
+
+                with results_container:
                     for event in graph.stream(initial_state):
                         for node_name, node_output in event.items():
-                            st.info(f"✅ {node_name} 完成")
-                    
+                            step += 1
+                            progress_bar.progress(step / total_steps)
+                            status_text.text(f"正在执行: {node_map.get(node_name, node_name)}")
+
+                            with st.expander(f"✅ {node_map.get(node_name, node_name)} - 完成"):
+                                if node_name == "market_researcher":
+                                    st.markdown(node_output.get("market_data", {}).get("analysis", ""))
+                                elif node_name == "tech_expert":
+                                    st.markdown(node_output.get("tech_data", {}).get("analysis", ""))
+                                elif node_name == "supervisor":
+                                    st.markdown(node_output.get("feedback", ""))
+
                     final_state = node_output
                     st.session_state.report = final_state.get("feedback", "")
-                
-                st.success("✨ 分析完成！")
+
+                progress_bar.progress(1.0)
+                status_text.text("✨ 分析完成！")
+                st.success(f"Token使用: {final_state.get('token_count', 0)} | 轮次: {final_state.get('round_count', 0)}")
             except Exception as e:
                 st.error(f"执行出错: {str(e)}")
+                st.exception(e)
 
 # 显示报告
 if st.session_state.report:

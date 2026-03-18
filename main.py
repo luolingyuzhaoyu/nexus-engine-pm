@@ -21,12 +21,13 @@ def main():
     graph = create_graph()
 
     initial_state: AgentState = {
-        "messages": [],
         "startup_idea": idea,
         "market_data": {},
         "tech_data": {},
         "feedback": "",
-        "next_node": ""
+        "next_node": "",
+        "round_count": 0,
+        "token_count": 0
     }
 
     for event in graph.stream(initial_state):
