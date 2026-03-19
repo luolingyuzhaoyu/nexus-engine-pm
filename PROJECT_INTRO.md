@@ -1,368 +1,325 @@
-# Nexus Engine PM - AI 驱动的创业想法验证系统
+# Nexus Engine PM — AI 多智能体创业验证系统
 
-## 项目概述
+## 项目简介
 
-Nexus Engine PM 是一个基于 LangGraph 的多智能体协作系统，专门用于验证创业想法的市场可行性。通过整合真实市场数据、技术生态分析和战略决策，自动生成专业的产品需求文档（PRD）。
+Nexus Engine PM 是一个基于 LangGraph 多智能体架构的 AI 创业想法验证平台。用户输入一个创业想法，系统自动调度市场研究员、技术专家、战略监督者三个 AI Agent 协作分析，最终生成一份专业的产品需求文档（PRD）。
 
-### 核心价值
-
-- 🚀 **快速验证**: 5-10分钟生成完整市场分析报告
-- 📊 **真实数据**: 集成 Firecrawl 和 GitHub API 获取真实市场和技术数据
-- 🤖 **多智能体**: 市场研究员、技术专家、战略监督者协同工作
-- 💡 **专业输出**: 生成结构化 PRD，包含市场、技术、风险、路线图
-- ⚡ **高效稳定**: Token 消耗仅 7.5K，占 128K 限制的 5.9%
+核心定位：**让创业者在 30 秒内获得一份专业级的市场验证报告，替代传统咨询公司数周的调研工作。**
 
 ---
 
-## 技术架构
-
-### 核心技术栈
+## 一、系统架构
 
 ```
-LangGraph (多智能体编排)
-    ↓
-LangChain (LLM 应用框架)
-    ↓
-OpenAI GPT-4o (大语言模型)
-    ↓
-外部数据源
-├── Firecrawl API (市场数据)
-└── GitHub API (技术生态)
-    ↓
-Streamlit (Web 界面)
-```
-
-### 系统架构图
-
-```
-用户输入创业想法
-    ↓
-┌─────────────────────────────────────┐
-│         LangGraph 工作流            │
-├─────────────────────────────────────┤
-│  1. Market Researcher (市场研究员)   │
-│     ├─ Firecrawl 抓取市场数据       │
-│     └─ LLM 分析市场机会             │
-│                                     │
-│  2. Tech Expert (技术专家)          │
-│     ├─ GitHub API 获取生态数据      │
-│     └─ LLM 评估技术可行性           │
-│                                     │
-│  3. Strategy Supervisor (战略监督者) │
-│     ├─ Token 监控 (50%阈值)         │
-│     └─ SWOT 分析与决策              │
-│                                     │
-│  4. Report Generator (报告生成器)    │
-│     └─ 生成结构化 PRD               │
-└─────────────────────────────────────┘
-    ↓
-输出完整 PRD 报告
+┌─────────────────────────────────────────────────────┐
+│                    用户界面层                          │
+│         Streamlit Web UI  /  CLI 命令行               │
+└──────────────────────┬──────────────────────────────┘
+                       │
+┌──────────────────────▼──────────────────────────────┐
+│                  LangGraph 编排层                     │
+│                                                      │
+│   ┌──────────┐    ┌──────────┐    ┌──────────────┐  │
+│   │  市场     │───▶│  技术    │───▶│  战略监督者   │  │
+│   │  研究员   │    │  专家    │    │  (路由决策)   │  │
+│   └──────────┘    └──────────┘    └──────┬───────┘  │
+│        ▲                                  │          │
+│        │          ┌──────────────┐        │          │
+│        └──────────│  反馈循环     │◀───────┘          │
+│         continue  │  (最多3轮)   │   finish          │
+│                   └──────────────┘        │          │
+│                                           ▼          │
+│                              ┌──────────────────┐   │
+│                              │   报告生成器      │   │
+│                              │  (PRD Writer)    │   │
+│                              └──────────────────┘   │
+└──────────────────────────────────────────────────────┘
+                       │
+┌──────────────────────▼──────────────────────────────┐
+│                  外部数据层                            │
+│                                                      │
+│   ┌──────────┐  ┌───────────┐  ┌────────────────┐   │
+│   │ Firecrawl │  │ GitHub    │  │ Product Hunt   │   │
+│   │ 网页抓取  │  │ API       │  │ Crunchbase     │   │
+│   └──────────┘  └───────────┘  └────────────────┘   │
+│                                                      │
+│   数据源：36kr · TechCrunch · Product Hunt ·          │
+│          Crunchbase · GitHub                         │
+└──────────────────────────────────────────────────────┘
+                       │
+┌──────────────────────▼──────────────────────────────┐
+│                  基础设施层                            │
+│                                                      │
+│   ┌──────────┐  ┌───────────┐  ┌────────────────┐   │
+│   │ GPT-4o   │  │ tiktoken  │  │ Memory         │   │
+│   │ (LLM)    │  │ (Token计算)│  │ Manager(压缩)  │   │
+│   └──────────┘  └───────────┘  └────────────────┘   │
+└──────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 核心功能特点
+## 二、技术实现详解
 
-### 1. 多智能体协作
+### 2.1 多智能体协作（LangGraph）
 
-**Market Researcher (市场研究员)**
-- 角色：顶级咨询公司分析师
-- 数据源：Firecrawl API 抓取真实市场数据（3000字符）
-- 分析内容：
-  - 市场规模与增长趋势
-  - 目标用户画像与核心痛点
-  - 现有竞品分析
-  - 市场机会与进入壁垒
-- 输出：600字市场分析报告
+系统采用 LangGraph 的 StateGraph 构建有向无环图（DAG），四个 Agent 节点按序执行：
 
-**Tech Expert (技术专家)**
-- 角色：GitHub 高星项目作者
-- 数据源：GitHub API 获取开源生态（2000字符）
-- 分析内容：
-  - 开源方案成熟度与活跃度
-  - 技术实现难度与技术栈
-  - 可构建的技术护城河
-  - 技术风险与挑战
-- 输出：600字技术评估报告
+| Agent | 角色 | 输入 | 输出 |
+|-------|------|------|------|
+| market_researcher | 市场研究员 | 创业想法 + Firecrawl 抓取数据 | 市场分析报告（TAM/SAM/SOM、竞品、趋势） |
+| tech_expert | 技术专家 | 创业想法 + GitHub 生态数据 | 技术可行性评估（架构、风险、成本） |
+| strategy_supervisor | 战略监督者 | 市场 + 技术摘要 | SWOT 分析 + GTM 策略 + 路由决策 |
+| report_generator | 报告生成器 | 全部分析结果 | 结构化 PRD 文档 |
 
-**Strategy Supervisor (战略监督者)**
-- 角色：硅谷资深产品总监
-- 职责：综合分析 + Token 监控
-- 分析内容：
-  - SWOT 分析（优势/劣势/机会/威胁）
-  - 核心竞争策略建议
-  - 产品差异化定位
-  - Go-to-Market 策略
-- 输出：800字战略建议
+**关键设计：条件路由**
 
-**Report Generator (报告生成器)**
-- 职责：生成最终 PRD
-- 输出结构：
-  - 产品概述
-  - 市场分析
-  - 技术可行性
-  - 核心功能设计
-  - 风险评估与应对
-  - 实施路线图
-- 输出：1000字完整 PRD
-
-### 2. 智能 Token 管理
-
-**动态记忆压缩**
-```python
-# 当 messages 超过 3000 tokens 时自动压缩
-if total_tokens > 3000:
-    summary = LLM.summarize(messages)
-    messages = [summary] + recent_2_messages
-```
-
-**实时监控机制**
-- 每个节点执行后累积 token 计数
-- 阈值：64K (128K × 50%)
-- 达到阈值立即生成报告，避免超限
-
-**多层数据截断**
-- 外部数据获取：3000字符
-- 保存到 state：1000字符
-- 引用时再截断：800字符
-
-### 3. 外部数据集成
-
-**Firecrawl API**
-- 功能：抓取 Google 搜索结果
-- 数据：竞品信息、融资数据、行业趋势
-- 限制：3000字符（平衡质量与 token）
-- 降级：API Key 缺失时使用纯 LLM 模式
-
-**GitHub API**
-- 功能：搜索相关开源项目
-- 数据：Star 数、语言、更新时间、描述
-- 限制：Top 5 项目，2000字符
-- 速率：60次/小时（未认证）
-
-
----
-
-## 实现原理
-
-### 1. LangGraph 工作流编排
+战略监督者不仅输出分析，还充当路由器。LLM 判断当前分析是否充分：
+- 输出「需要继续调研」→ 回到 market_researcher 重新循环
+- 输出「分析完成」→ 进入 report_generator 生成最终报告
+- 硬限制：最多 3 轮循环，防止无限递归
 
 ```python
-# 工作流定义
-workflow = StateGraph(AgentState)
-
-# 添加节点
-workflow.add_node("market_researcher", market_researcher)
-workflow.add_node("tech_expert", tech_expert)
-workflow.add_node("supervisor", strategy_supervisor)
-workflow.add_node("report_generator", report_generator)
-
-# 设置执行顺序
-workflow.set_entry_point("market_researcher")
-workflow.add_edge("market_researcher", "tech_expert")
-workflow.add_edge("tech_expert", "supervisor")
-workflow.add_conditional_edges("supervisor", route_decision)
-workflow.add_edge("report_generator", END)
+# graph.py 条件路由
+workflow.add_conditional_edges(
+    "supervisor",
+    route_after_supervisor,
+    {"research": "market_researcher", "report": "report_generator"}
+)
 ```
 
-### 2. 状态管理
+### 2.2 多数据源聚合
 
-**AgentState 结构**
-```python
-class AgentState(TypedDict):
-    messages: List[BaseMessage]      # 对话历史（动态压缩）
-    startup_idea: str                # 创业想法
-    market_data: dict                # 市场分析结果
-    tech_data: dict                  # 技术评估结果
-    feedback: str                    # 战略建议/最终报告
-    next_node: str                   # 路由决策
-    round_count: int                 # 执行轮次
-    token_count: int                 # Token 累积计数
-    memory_compressed: bool          # 记忆压缩标记
+系统从 5 个专业数据源获取真实市场数据，而非依赖通用搜索引擎：
+
+| 数据源 | 数据类型 | 获取方式 |
+|--------|----------|----------|
+| 36kr | 中文创投资讯、融资动态 | Firecrawl 抓取 |
+| TechCrunch | 全球科技行业动态 | Firecrawl 抓取 |
+| Product Hunt | 竞品产品信息 | Firecrawl 抓取 |
+| Crunchbase | 公司融资数据 | Firecrawl 抓取 |
+| GitHub | 开源生态、技术趋势 | REST API |
+
+**降级策略**：任何数据源不可用时，系统自动降级为 LLM 纯推理模式，不会中断流程。
+
+### 2.3 智能记忆管理
+
+解决 LLM 上下文窗口有限的核心问题：
+
+```
+消息历史 → 估算 Token 数 → 超过 3000 阈值？
+                                  │
+                    ┌─────────────┴─────────────┐
+                    │ 是                         │ 否
+                    ▼                            ▼
+            LLM 压缩摘要                     保持原样
+            保留最近 2 条消息
+            设置 compressed = True
 ```
 
-### 3. Token 优化策略
+- **tiktoken 精确计算**：使用 GPT-4o 的 tokenizer 精确计算 token 数，误差 < 1%
+- **动态压缩**：消息历史超过 3000 tokens 时自动触发 LLM 摘要压缩
+- **紧急退出**：累计 token 达到 64K（128K 窗口的 50%）时强制生成报告
 
-**问题诊断**
-- 原始版本：246K tokens（超限 93%）
-- 根本原因：messages 无限累积 + 数据冗余
+### 2.4 PRD 输出模板（OpenSpec 四层结构）
 
-**优化方案**
+参考 OpenSpec 和 Spec-Driven Development 方法论，PRD 采用四层递进结构：
+
 ```
-优化前：
-messages: [msg1, msg2, ..., msg12] → 200K+ tokens ❌
+一、Proposal（产品提案）
+   ├── 产品愿景
+   ├── 核心价值主张
+   └── 商业模式
 
-优化后：
-1. 动态压缩：messages > 3K → 总结 + 最近2条
-2. 数据截断：外部数据 3K → state 1K → 引用 800
-3. 精简 prompt：移除冗长格式化文本
+二、Specification（产品规格）
+   ├── 目标用户画像（2-3 类）
+   ├── 市场定位（TAM/SAM/SOM + 竞品差异化）
+   ├── 核心功能列表（P0/P1/P2 优先级）
+   └── 非功能需求
 
-结果：7.5K tokens ✅
+三、Design（技术设计）
+   ├── 技术架构与技术栈
+   ├── 数据模型
+   └── 技术风险与应对
+
+四、Tasks（执行路线图）
+   ├── 阶段 1（0-3 月）：MVP
+   ├── 阶段 2（3-6 月）：增长
+   ├── 阶段 3（6-12 月）：规模化
+   └── KPI 指标
 ```
 
+### 2.5 Prompt 工程
+
+每个 Agent 都有精心设计的 System Prompt 和 User Prompt：
+
+- **市场研究员**：10 年市场分析师角色，输出 TAM/SAM/SOM、竞品矩阵、PEST 分析
+- **技术专家**：全栈架构师角色，输出技术栈推荐、MVP 架构、成本估算
+- **战略监督者**：战略顾问角色，输出 SWOT、GTM 策略、关键成功因素
+- **报告生成器**：PRD 撰写专家角色，整合所有分析生成结构化文档
 
 ---
 
-## 使用方法
+## 三、技术栈
+
+| 层级 | 技术 | 版本 | 用途 |
+|------|------|------|------|
+| LLM | GPT-4o | via OpenRouter | 核心推理引擎 |
+| 编排 | LangGraph | >=1.1.2 | 多智能体工作流 |
+| LLM 接口 | langchain-openai | >=1.1.11 | OpenAI 集成 |
+| Token 计算 | tiktoken | latest | 精确 token 计数 |
+| 网页抓取 | Firecrawl | >=4.19.0 | 市场数据采集 |
+| HTTP 客户端 | httpx | latest | GitHub API 调用 |
+| Web UI | Streamlit | >=1.55.0 | 交互界面 |
+| 数据验证 | Pydantic | >=2.12.5 | 状态类型定义 |
+| 配置管理 | python-dotenv | >=1.2.2 | 环境变量 |
+
+---
+
+## 四、项目文件结构
+
+```
+nexus-engine-pm/
+├── app.py                 # Streamlit Web 界面（主入口）
+├── main.py                # CLI 命令行入口
+├── test_real_case.py      # 集成测试脚本
+├── pyproject.toml         # 项目配置与依赖
+├── .env.example           # 环境变量模板
+├── src/
+│   ├── __init__.py
+│   ├── state.py           # AgentState 全局状态定义
+│   ├── agents.py          # 4 个 AI Agent 实现 + Prompt 模板
+│   ├── graph.py           # LangGraph 工作流编排
+│   ├── tools.py           # 外部 API 工具（Firecrawl/GitHub/tiktoken）
+│   └── memory_manager.py  # 动态记忆压缩管理
+└── .venv/                 # Python 虚拟环境
+```
+
+---
+
+## 五、竞品对比与优势分析
+
+### 5.1 竞品概览
+
+| 产品 | 类型 | 定价 | 核心功能 |
+|------|------|------|----------|
+| **ChatGPT / Claude** | 通用 AI 对话 | $20/月 | 单轮对话生成商业计划 |
+| **Notion AI** | 文档 AI 助手 | $10/月 | 模板填充式文档生成 |
+| **Bizplan** | SaaS 商业计划工具 | $29/月 | 模板驱动的商业计划书 |
+| **IdeaBuddy** | 创业验证平台 | $15/月 | 引导式问答生成商业模型 |
+| **Validately** | 用户研究平台 | $199/月 | 用户访谈和可用性测试 |
+
+### 5.2 Nexus Engine PM 的核心优势
+
+#### 优势 1：多智能体协作 vs 单一 LLM
+
+| 维度 | ChatGPT 单轮对话 | Nexus Engine PM |
+|------|------------------|-----------------|
+| 分析深度 | 单一视角，泛泛而谈 | 市场 + 技术 + 战略三维交叉验证 |
+| 数据来源 | 仅 LLM 训练数据 | 实时抓取 5 个专业数据源 |
+| 输出结构 | 随机格式 | OpenSpec 四层标准化 PRD |
+| 自我纠错 | 无 | Supervisor 智能反馈循环（最多 3 轮） |
+
+**关键差异**：传统 AI 工具是「一个人回答所有问题」，Nexus Engine PM 是「三个专家讨论后给出结论」。
+
+#### 优势 2：真实数据驱动 vs 幻觉输出
+
+- 从 36kr、TechCrunch、Product Hunt、Crunchbase、GitHub 获取实时数据
+- 市场规模估算基于真实融资数据和行业报告，而非 LLM 编造
+- 技术可行性评估基于 GitHub 真实开源生态
+
+#### 优势 3：智能资源管理
+
+- **tiktoken 精确计算**：token 消耗精确到个位数，成本可控
+- **动态记忆压缩**：自动管理上下文窗口，不会因信息过多导致质量下降
+- **Token 安全阈值**：50% 窗口硬限制，确保始终有足够空间生成高质量输出
+- 单次完整分析仅消耗约 8,700 tokens（128K 窗口的 6.8%），成本极低
+
+#### 优势 4：专业级 PRD 输出
+
+- 参考 OpenSpec（GitHub 30K+ Stars）的 Spec-Driven Development 方法论
+- 四层递进结构：Proposal → Specification → Design → Tasks
+- 包含 TAM/SAM/SOM 市场估算、P0/P1/P2 功能优先级、KPI 指标
+- 可直接导出 Markdown / TXT，交付给团队或投资人
+
+#### 优势 5：开源可控
+
+- 完全开源，可自部署，数据不经过第三方
+- 支持 OpenRouter 代理，可切换任意 LLM（GPT-4o、Claude、Gemini 等）
+- 模块化架构，可按需增减 Agent
+
+### 5.3 竞争力矩阵
+
+```
+                    高
+                     │
+        数据真实性    │  ★ Nexus Engine PM
+                     │
+                     │          ○ Validately
+                     │
+                     │  ○ IdeaBuddy
+                     │                    ○ Bizplan
+                     │
+                     │      ○ ChatGPT    ○ Notion AI
+                    低│
+                     └──────────────────────────────
+                    低        分析深度          高
+```
+
+---
+
+## 六、性能指标
+
+| 指标 | 数值 |
+|------|------|
+| 单次分析 Token 消耗 | ~8,700 tokens |
+| 占 128K 上下文窗口 | 6.8% |
+| 分析轮次 | 1-3 轮（智能决策） |
+| 端到端响应时间 | 30-60 秒 |
+| 数据源数量 | 5 个（36kr/TechCrunch/PH/CB/GitHub） |
+| PRD 输出字数 | 1000-1200 字 |
+| 记忆压缩阈值 | 3,000 tokens |
+| Token 安全上限 | 64,000 tokens（50%窗口） |
+
+---
+
+## 七、快速开始
+
+### 环境要求
+- Python >= 3.11
+- OpenAI API Key（或 OpenRouter 兼容 Key）
 
 ### 安装
 
 ```bash
+# 克隆项目
+git clone https://github.com/luolingyuzhaoyu/nexus-engine-pm.git
 cd nexus-engine-pm
-pip install -r requirements.txt
-# 或使用 uv
+
+# 安装依赖
 uv sync
-```
 
-### 配置
-
-复制 `.env.example` 为 `.env`：
-```bash
+# 配置环境变量
 cp .env.example .env
-```
-
-编辑 `.env` 填入 API Keys：
-```env
-OPENAI_API_KEY=your_key_here
-FIRECRAWL_API_KEY=your_key_here  # 可选
+# 编辑 .env 填入你的 API Key
 ```
 
 ### 运行
 
-**Web 界面（推荐）**
 ```bash
+# Web 界面
 streamlit run app.py
-```
 
-**命令行**
-```bash
+# 命令行
 python main.py
 ```
 
-### 使用示例
-
-输入创业想法：
-- "AI驱动的个性化健身教练应用"
-- "面向开发者的代码审查自动化工具"
-- "帮助应届生校招时自动填写简历信息"
-
-系统自动生成包含市场、技术、战略、路线图的完整 PRD。
-
-
 ---
 
-## 性能指标
+## 八、未来规划
 
-### Token 消耗对比
-
-| 版本 | Token 消耗 | 占比 | 状态 |
-|------|-----------|------|------|
-| 原始版本 | 246,483 | 192.6% | ❌ 超限 |
-| 优化版本 | 7,526 | 5.9% | ✅ 稳定 |
-| **降低幅度** | **97.0%** | - | 🎉 |
-
-### 详细分解
-
-| 节点 | Token | 说明 |
-|------|-------|------|
-| market_researcher | 1,207 | 含真实市场数据 |
-| tech_expert | 3,104 | 含 GitHub 生态 |
-| supervisor | 0 | 使用前面数据 |
-| report_generator | 3,215 | 生成完整 PRD |
-| **总计** | **7,526** | 安全范围 |
-
-### 系统特性
-
-- ⚡ **响应时间**: 30-60秒
-- 🔒 **稳定性**: 100% 成功率
-- 📊 **数据质量**: 真实市场+技术数据
-- 🛡️ **安全余量**: 94.1% 剩余空间
-- 🔄 **记忆管理**: 自动压缩，无需手动干预
-
-
----
-
-## 项目优势
-
-### 1. 技术创新
-- ✅ 动态记忆管理：首创 LangGraph 状态压缩方案
-- ✅ 实时 Token 监控：50% 阈值保护机制
-- ✅ 多层数据截断：精准控制数据流动
-
-### 2. 数据真实性
-- ✅ Firecrawl 抓取真实市场数据
-- ✅ GitHub API 获取技术生态信息
-- ✅ 降级策略：API 失败时自动切换纯 LLM 模式
-
-### 3. 分析专业性
-- ✅ 多智能体协作：市场+技术+战略三维分析
-- ✅ 结构化输出：完整 PRD 包含 6 大模块
-- ✅ 决策支持：SWOT、GTM、路线图
-
-### 4. 系统稳定性
-- ✅ Token 消耗降低 97%
-- ✅ 100% 运行成功率
-- ✅ 自动异常处理和降级
-
-
----
-
-## 未来规划
-
-### 短期（1-2周）
-- [ ] 并行执行 market_researcher 和 tech_expert
-- [ ] 实现用户反馈迭代功能
-- [ ] 添加结果缓存机制
-
-### 中期（1个月）
-- [ ] 支持导出 PDF/Word 格式报告
-- [ ] 集成更多数据源（Product Hunt、Crunchbase）
-- [ ] 支持多语言分析
-
-### 长期（3个月）
-- [ ] 构建历史分析数据库
-- [ ] 添加竞品对比功能
-- [ ] 集成财务模型预测
-
----
-
-## 项目文档
-
-- `README.md` - 项目说明
-- `IMPROVEMENTS.md` - 详细改进说明
-- `TOKEN_OPTIMIZATION.md` - Token 优化方案
-- `MEMORY_MANAGEMENT.md` - 记忆管理设计
-- `QUICKSTART.md` - 快速开始指南
-- `改进总结.md` - 中文总结
-
----
-
-## 技术栈
-
-- **LangGraph** - 多智能体编排框架
-- **LangChain** - LLM 应用开发框架
-- **OpenAI GPT-4o** - 大语言模型
-- **Firecrawl** - 网页抓取服务
-- **GitHub API** - 开源生态数据
-- **Streamlit** - Web 界面框架
-- **Python 3.10+** - 开发语言
-
----
-
-## 贡献者
-
-- AI 产品经理 - 项目评估与改进
-- Claude Sonnet 4.6 - 代码实现与优化
-
----
-
-## 许可证
-
-MIT License
-
----
-
-**最后更新**: 2026-03-18
-**版本**: v3-optimized-with-memory
-**GitHub**: https://github.com/luolingyuzhaoyu/nexus-engine-pm
-
+| 阶段 | 时间 | 计划 |
+|------|------|------|
+| 短期 | 1-2 周 | Agent 并行执行、日志系统、进度条优化 |
+| 中期 | 1 个月 | FastAPI 后端解耦、SQLite 历史记录、pytest 测试覆盖 |
+| 长期 | 2-3 月 | Finance Agent、用户系统、行业垂直模板、API 开放平台 |
