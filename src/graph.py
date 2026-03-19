@@ -1,34 +1,7 @@
 """LangGraph 多智能体编排图"""
 from langgraph.graph import StateGraph, END
-from langgraph.checkpoint.memory import MemorySaver
-from langchain_core.messages import HumanMessage
 from src.state import AgentState
-from src.agents import market_researcher, tech_expert, strategy_supervisor, llm
-
-
-def report_generator(state: AgentState) -> AgentState:
-    """生成最终PRD报告"""
-    from src.tools import estimate_tokens
-
-    idea = state["startup_idea"]
-    market = state.get("market_data", {}).get("analysis", "")[:800]
-    tech = state.get("tech_data", {}).get("analysis", "")[:800]
-    strategy = state.get("feedback", "")[:800]
-
-    prompt = f"""想法：{idea}
-市场：{market}
-技术：{tech}
-战略：{strategy}
-
-生成PRD：概述、市场、技术、功能、风险、路线图。限1000字。"""
-
-    input_tokens = estimate_tokens(prompt)
-    response = llm.invoke([HumanMessage(content=prompt)])
-    output_tokens = estimate_tokens(response.content)
-
-    state["token_count"] = state.get("token_count", 0) + input_tokens + output_tokens
-    state["feedback"] = response.content
-    return state
+from src.agents import market_researcher, tech_expert, strategy_supervisor, report_generator
 
 
 def route_after_supervisor(state: AgentState) -> str:
