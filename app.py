@@ -16,8 +16,6 @@ if "report" not in st.session_state:
     st.session_state.report = None
 if "idea" not in st.session_state:
     st.session_state.idea = ""
-if "iterate_msg" not in st.session_state:
-    st.session_state.iterate_msg = None
 
 # 用户输入
 idea = st.text_input("💡 输入你的创业想法：", placeholder="例如：AI驱动的个性化健身教练应用")
@@ -84,11 +82,6 @@ if st.button("🔍 开始验证", type="primary"):
 
 # 显示报告
 if st.session_state.report:
-    # 显示迭代成功提示
-    if st.session_state.iterate_msg:
-        st.success(st.session_state.iterate_msg)
-        st.session_state.iterate_msg = None
-
     st.divider()
     st.subheader("📊 市场验证报告")
     st.markdown(st.session_state.report)
@@ -113,40 +106,3 @@ if st.session_state.report:
             file_name=f"PRD_{datetime.now().strftime('%Y%m%d_%H%M')}.txt",
             mime="text/plain"
         )
-
-    # 反馈迭代
-    st.divider()
-    feedback = st.text_area("💬 对报告有修改意见？", placeholder="例如：请深入分析竞品的定价策略")
-
-    if st.button("🔄 重新迭代"):
-        if not feedback:
-            st.warning("请输入修改意见")
-        else:
-            with st.spinner("正在根据反馈重新分析..."):
-                graph = create_graph()
-
-                # 将用户反馈注入创业想法，触发新一轮分析
-                enriched_idea = f"{st.session_state.idea}\n\n【用户反馈】{feedback}\n\n【上一轮报告摘要】{st.session_state.report[:500]}"
-
-                iterate_state: AgentState = {
-                    "messages": [],
-                    "startup_idea": enriched_idea,
-                    "market_data": {},
-                    "tech_data": {},
-                    "feedback": "",
-                    "next_node": "",
-                    "round_count": 0,
-                    "token_count": 0,
-                    "memory_compressed": False
-                }
-
-                try:
-                    for event in graph.stream(iterate_state):
-                        for node_name, node_output in event.items():
-                            pass
-                    final = node_output
-                    st.session_state.report = final.get("feedback", "")
-                    st.session_state.iterate_msg = f"✅ 迭代完成！已根据你的反馈重新生成报告（Token使用: {final.get('token_count', 0)}）"
-                    st.rerun()
-                except Exception as e:
-                    st.error(f"迭代出错: {str(e)}")
